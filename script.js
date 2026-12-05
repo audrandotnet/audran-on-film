@@ -10,6 +10,8 @@ const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 const isMobile = window.matchMedia("(max-width: 760px)").matches;
 const title = document.querySelector("#site-title");
 const subtitle = document.querySelector(".subtitle");
+const dragSurfaceHeight = (surface) => surface.height +
+  (document.body.classList.contains("has-extra-stamps") ? parseFloat(getComputedStyle(document.body).paddingBottom) : 0);
 
 const previewBurst = document.createElement("div");
 previewBurst.className = "stamp-burst";
@@ -18,16 +20,20 @@ tabletop.append(previewBurst);
 
 const previewCache = new Map();
 
-const getPreviewImages = (root) => {
-  if (previewCache.has(root)) return previewCache.get(root);
+const getPreviewImages = (stamp) => {
+  const root = stamp.dataset.previewRoot;
+  const key = stamp.dataset.previewUrls || root;
+  if (!key) return [];
+  if (previewCache.has(key)) return previewCache.get(key);
+  const urls = stamp.dataset.previewUrls ? JSON.parse(stamp.dataset.previewUrls) : null;
 
-  const images = Array.from({ length: 5 }, (_, index) => {
+  const images = Array.from({ length: urls?.length ?? 5 }, (_, index) => {
     const image = new Image();
     image.className = "stamp-burst__photo";
-    image.addEventListener("error", () => {
+    if (!urls) image.addEventListener("error", () => {
       image.src = `${root}/${index + 1}.jpg`;
     }, { once: true });
-    image.src = `${root}/${String(index + 1).padStart(2, "0")}.jpg`;
+    image.src = urls?.[index] ?? `${root}/${String(index + 1).padStart(2, "0")}.jpg`;
     image.alt = "";
     image.decoding = "async";
     image.fetchPriority = "low";
@@ -36,20 +42,18 @@ const getPreviewImages = (root) => {
     return image;
   });
 
-  previewCache.set(root, images);
+  previewCache.set(key, images);
   return images;
 };
 
 const loadPreviewBurst = (stamp) => {
-  const root = stamp.dataset.previewRoot;
+  const root = stamp.dataset.previewUrls || stamp.dataset.previewRoot;
   if (!root || previewBurst.dataset.root === root) return;
   previewBurst.dataset.root = root;
-  previewBurst.replaceChildren(...getPreviewImages(root));
+  previewBurst.replaceChildren(...getPreviewImages(stamp));
 };
 
-stamps.forEach((stamp) => {
-  if (stamp.dataset.previewRoot) getPreviewImages(stamp.dataset.previewRoot);
-});
+stamps.forEach(getPreviewImages);
 
 const positionPreviewBurst = (stamp) => {
   previewBurst.style.left = `${stamp.offsetLeft + stamp.offsetWidth / 2}px`;
@@ -176,7 +180,7 @@ stamps.forEach((stamp) => {
     if (event.key === "ArrowDown") y += step;
 
     const boundedX = clamp(x, 0, surface.width - stamp.offsetWidth);
-    const boundedY = clamp(y, 0, surface.height - stamp.offsetHeight);
+    const boundedY = clamp(y, 0, dragSurfaceHeight(surface) - stamp.offsetHeight);
     stamp.style.left = `${surface.left + boundedX - container.left}px`;
     stamp.style.top = `${surface.top + boundedY - container.top}px`;
     stamp.style.zIndex = `${++topLayer}`;
@@ -222,7 +226,7 @@ document.addEventListener("pointermove", (event) => {
   const surface = home.getBoundingClientRect();
   const container = tabletop.getBoundingClientRect();
   const maxX = Math.max(0, surface.width - stamp.offsetWidth);
-  const maxY = Math.max(0, surface.height - stamp.offsetHeight);
+  const maxY = Math.max(0, dragSurfaceHeight(surface) - stamp.offsetHeight);
   const x = clamp(event.clientX - surface.left - dragState.offsetX, 0, maxX);
   const y = clamp(event.clientY - surface.top - dragState.offsetY, 0, maxY);
   stamp.style.left = `${surface.left + x - container.left}px`;

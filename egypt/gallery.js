@@ -16,10 +16,10 @@ photos.forEach((photo, index) => {
   const updateOrientation = () => {
     photo.classList.toggle("is-portrait", image.naturalHeight > image.naturalWidth);
   };
-  image.addEventListener("error", () => {
+  if (!image.dataset.src) image.addEventListener("error", () => {
     image.src = `${galleryMediaRoot}/photos/${index + 1}.jpg`;
   }, { once: true });
-  image.src = placeholderUrls[index];
+  image.src = image.dataset.src || placeholderUrls[index];
   image.alt = `${galleryPhotoAlt} — photographie ${String(index + 1).padStart(2, "0")}`;
   if (image.complete) updateOrientation();
   else image.addEventListener("load", updateOrientation, { once: true });
