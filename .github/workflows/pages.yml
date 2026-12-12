@@ -25,6 +25,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Test upload checks
+        run: node --test media-check.test.mjs
       - name: Prepare site from R2
         id: build
         run: node build-site.mjs

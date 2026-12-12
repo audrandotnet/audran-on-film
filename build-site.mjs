@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { cp, mkdir, readFile, writeFile } from "node:fs/promises";
+import { findImage } from "./media-check.mjs";
 
 const bucket = process.env.R2_URL || "https://pub-d67d03737e7a4a24a4c9c9dea3878bdf.r2.dev";
 const site = process.env.SITE_URL || "https://onfilm.audran.net";
@@ -16,16 +17,10 @@ const escape = (s) => String(s).replace(/[&<>"']/g, (c) => ({
 })[c]);
 const attribute = (name, value) => `${name}="${escape(value)}"`;
 const image = async (...paths) => {
-  for (const path of new Set(paths)) {
-    const url = `${bucket}/${path}`;
-    const response = await request(url, { method: "HEAD", cache: "no-store" });
-    if (response.status === 404) continue;
-    if (!response.ok) throw Error(`${path}: HTTP ${response.status}`);
+    const { url, response } = await findImage(paths.map((path) => `${bucket}/${path}`), request);
     const version = response.headers.get("etag") || response.headers.get("last-modified");
-    if (!version) throw Error(`${path}: impossible de vérifier la version de l’image`);
+    if (!version) throw Error(`${url}: impossible de vérifier la version de l’image`);
     return `${url}?v=${hash(version).slice(0, 16)}`;
-  }
-  throw Error(`Image introuvable : ${paths.join(" ou ")}`);
 };
 const slots = ["one", "two", "three", "four", "five", "six", "seven"];
 const home = await readFile("index.html", "utf8");
